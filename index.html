@@ -1,0 +1,705 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>Cubo 3D Rebotante</title>
+  <link href="https://fonts.googleapis.com/css2?family=Pacifico&display=swap" rel="stylesheet">
+  <style>
+    * { 
+      margin: 0; 
+      padding: 0; 
+      box-sizing: border-box; 
+      -webkit-tap-highlight-color: transparent;
+      -webkit-touch-callout: none;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      touch-action: none;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      position: relative;
+    }
+
+    body::before {
+      content: '';
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: url('https://i.postimg.cc/HW5Z1x10/9b682ba6bfba9c25d7fa68c4ac115363.jpg') no-repeat center center;
+      background-size: cover;
+      filter: blur(8px);
+      z-index: -2;
+    }
+
+    body::after {
+      content: '';
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: rgba(0, 0, 0, 0.5);
+      z-index: -1;
+    }
+
+    .scene {
+      position: absolute;
+      perspective: 1000px;
+      width: 85vmin;
+      height: 85vmin;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      z-index: 2;
+      transition: all 0.5s ease-out;
+    }
+
+    .cube {
+      width: 100%;
+      height: 100%;
+      transform-style: preserve-3d;
+      transition: transform 0.5s ease-out;
+      transform: scale(0.65) rotateX(-15deg) rotateY(15deg);
+      will-change: transform;
+    }
+
+    .face {
+      position: absolute;
+      width: 100%;
+      height: 100%;
+      background-size: cover;
+      background-position: center;
+      background-repeat: no-repeat;
+      border: 3px solid;
+      box-shadow: 0 0 15px rgba(255, 105, 180, 0.8),
+                  0 0 30px rgba(255, 105, 180, 0.6),
+                  0 0 45px rgba(255, 105, 180, 0.4);
+      animation: borderPulse 0s infinite alternate, 
+                 colorChange 0s infinite alternate;
+      backface-visibility: visible;
+      filter: brightness(1);
+    }
+
+    @keyframes colorChange {
+      0%, 100% {
+        border-color: rgba(255, 105, 180, 0.9);
+        box-shadow: 0 0 15px rgba(255, 105, 180, 0.9),
+                    0 0 30px rgba(255, 105, 180, 0.7),
+                    0 0 45px rgba(255, 105, 180, 0.5);
+      }
+      50% {
+        border-color: rgba(0, 0, 0, 0.9);
+        box-shadow: 0 0 15px rgba(0, 0, 0, 0.9),
+                    0 0 30px rgba(0, 0, 0, 0.7),
+                    0 0 45px rgba(0, 0, 0, 0.5);
+      }
+    }
+
+    @keyframes borderPulse {
+      0%, 100% {
+        border-color: rgba(255, 105, 180, 0.9);
+        box-shadow: 0 0 20px rgba(255, 105, 180, 0.9),
+                    0 0 40px rgba(255, 105, 180, 0.7),
+                    0 0 60px rgba(255, 105, 180, 0.5);
+      }
+      50% {
+        border-color: rgba(0, 0, 0, 0.9);
+        box-shadow: 0 0 20px rgba(0, 0, 0, 0.9),
+                    0 0 40px rgba(0, 0, 0, 0.7),
+                    0 0 60px rgba(0, 0, 0, 0.5);
+      }
+    }
+
+    .front  { transform: translateZ(42.5vmin); }
+    .back   { transform: rotateY(180deg) translateZ(42.5vmin); }
+    .right  { transform: rotateY(90deg) translateZ(42.5vmin); }
+    .left   { transform: rotateY(-90deg) translateZ(42.5vmin); }
+    .top    { transform: rotateX(90deg) translateZ(42.5vmin); }
+    .bottom { transform: rotateX(-90deg) translateZ(42.5vmin); }
+
+    .rain-symbol {
+      position: absolute;
+      top: -50px;
+      font-size: 4.5vmin;
+      color: rgba(255, 105, 180, 0.7);
+      text-shadow: 0 0 5px rgba(255, 105, 180, 0.7);
+      z-index: 1;
+      animation: fall linear forwards;
+      pointer-events: none;
+      will-change: transform;
+    }
+
+    @keyframes fall {
+      to {
+        transform: translateY(120vh);
+        opacity: 0;
+      }
+    }
+
+    /* Estilo Spotify-like para el reproductor */
+    #audioPlayer {
+      position: fixed;
+      bottom: 60px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 95%;
+      max-width: 340px;
+      z-index: 10;
+      background: rgba(30, 30, 30, 0.95);
+      border-radius: 16px;
+      padding: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.6);
+      backdrop-filter: blur(8px);
+    }
+
+    #audioPlayer::-webkit-media-controls-panel {
+      background: transparent;
+    }
+
+    #audioPlayer::-webkit-media-controls-play-button,
+    #audioPlayer::-webkit-media-controls-timeline {
+      color: #ff69b4;
+    }
+
+    @media (max-height: 600px) {
+      .scene { width: 75vmin; height: 75vmin; }
+      #audioPlayer { bottom: 50px; padding: 8px; max-width: 280px; }
+    }
+
+    .mobile-controls {
+      position: fixed;
+      bottom: 110px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      gap: 10px;
+      z-index: 10;
+      background: rgba(30, 30, 30, 0.9);
+      border-radius: 14px;
+      padding: 10px;
+      border: 1px solid rgba(255, 105, 180, 0.4);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+    }
+
+    @media (min-width: 1024px) {
+      .mobile-controls { display: none; }
+    }
+
+    .mobile-controls button {
+      padding: 10px 14px;
+      background: rgba(255, 105, 180, 0.25);
+      color: white;
+      border: 1px solid rgba(255, 255, 255, 0.4);
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all 0.3s;
+      font-size: 13px;
+      font-weight: 500;
+    }
+
+    .mobile-controls button:active {
+      background: rgba(255, 105, 180, 0.45);
+    }
+
+    @media (min-width: 1024px) {
+      .scene {
+        width: 60vmin;
+        height: 60vmin;
+        perspective: 1200px;
+      }
+      .cube {
+        transform: scale(0.8) rotateX(-15deg) rotateY(15deg);
+      }
+      .front, .back, .right, .left, .top, .bottom {
+        transform: translateZ(30vmin);
+      }
+      #audioPlayer {
+        max-width: 400px;
+        bottom: 70px;
+      }
+      .rain-symbol {
+        font-size: 24px;
+      }
+    }
+
+    .controls-panel {
+      position: fixed;
+      top: 20px;
+      right: 20px;
+      background: rgba(30, 30, 30, 0.9);
+      border-radius: 14px;
+      padding: 15px;
+      border: 1px solid rgba(255, 105, 180, 0.4);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+      z-index: 10;
+      display: none;
+    }
+
+    @media (min-width: 1024px) {
+      .controls-panel { display: block; }
+    }
+
+    .controls-panel h3 {
+      color: white;
+      margin-bottom: 10px;
+      font-size: 16px;
+      text-align: center;
+    }
+
+    .controls-panel button {
+      display: block;
+      width: 100%;
+      padding: 8px 12px;
+      margin: 5px 0;
+      background: rgba(255, 105, 180, 0.25);
+      color: white;
+      border: 1px solid rgba(255, 255, 255, 0.4);
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all 0.3s;
+    }
+
+    .controls-panel button:hover {
+      background: rgba(255, 105, 180, 0.45);
+    }
+
+    /* Créditos pequeños y elegantes */
+    .credits {
+      position: fixed;
+      bottom: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      color: white;
+      font-family: 'Pacifico', cursive;
+      font-size: 1em;
+      text-shadow: 0 0 6px rgba(255, 255, 255, 0.7),
+                   0 0 12px rgba(255, 105, 180, 0.5);
+      z-index: 11;
+      pointer-events: none;
+      letter-spacing: 0.5px;
+    }
+
+    /* Canvas para partículas */
+    #particlesCanvas {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      width: 100%;
+      height: 150px;
+      pointer-events: none;
+      z-index: 9;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="scene">
+    <div class="cube" id="cube">
+      <div class="face front"  style="background-image: url('https://i.postimg.cc/k5dzLbBJ/1aaf87a6b95384d6b2b420a537776307.jpg')"></div>
+      <div class="face back"   style="background-image: url('https://i.postimg.cc/HkMFS2sH/6e781cfe8ad089ef23fc3683f748874b.jpg')"></div>
+      <div class="face right"  style="background-image: url('https://i.postimg.cc/bvjW4td7/85e016edd701e1210273260d671cbf56.jpg')"></div>
+      <div class="face left"   style="background-image: url('https://i.postimg.cc/fbhp19J4/a53f00992dca1d47657083dc9e5b08b8.jpg')"></div>
+      <div class="face top"    style="background-image: url('https://i.postimg.cc/xdShBzqB/e7c164a7c318e5aec40c27821b3fb46d.jpg')"></div>
+      <div class="face bottom" style="background-image: url('https://i.postimg.cc/YSwZTWhK/ec8877e7954701222ac625a838645fee.jpg')"></div>
+    </div>
+  </div>
+
+  <div class="mobile-controls">
+    <button id="mobileBounceBtn">Rebotar</button>
+    <button id="mobileResetBtn">Resetear</button>
+    <button id="mobileRotateBtn">Rotar</button>
+  </div>
+
+  <div class="controls-panel">
+    <h3>Controles</h3>
+    <button id="bounceBtn">Activar Rebote (Doble Click)</button>
+    <button id="resetBtn">Resetear Posición</button>
+    <button id="rotateBtn">Rotación Automática</button>
+  </div>
+
+  <audio id="audioPlayer" controls loop>
+    <source src="https://github.com/Gon-p/Galery/raw/refs/heads/main/musica_fondo.mp3" type="audio/mpeg">
+    Tu navegador no soporta el elemento de audio.
+  </audio>
+
+  <div class="credits">By:𖤍𝐁𝐞𝐫𝐌𝐚𝐭_𝐂𝐨𝐝𝐞𖤍</div>
+
+  <!-- Canvas para partículas brillantes -->
+  <canvas id="particlesCanvas"></canvas>
+
+  <script>
+    const isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
+    const isPC = !isMobile;
+    const cube = document.getElementById('cube');
+    const scene = document.querySelector('.scene');
+    const audio = document.getElementById('audioPlayer');
+    const bounceBtn = document.getElementById('bounceBtn');
+    const resetBtn = document.getElementById('resetBtn');
+    const rotateBtn = document.getElementById('rotateBtn');
+    const mobileBounceBtn = document.getElementById('mobileBounceBtn');
+    const mobileResetBtn = document.getElementById('mobileResetBtn');
+    const mobileRotateBtn = document.getElementById('mobileRotateBtn');
+    const symbols = ["A", "💛", "Te Amo", "💜", "I Love You", "💛"];
+
+    let rotateX = -15;
+    let rotateY = 15;
+    let startX, startY, isDragging = false;
+    let lluviaInterval = null;
+    let lastTapTime = 0;
+    let isBouncing = false;
+    let bounceAnimationId = null;
+    let autoRotateId = null;
+    let isAutoRotating = false;
+
+    function updateRotation() {
+      cube.style.transform = `scale(${isPC ? 0.8 : 0.65}) rotateX(${rotateX}deg) rotateY(${rotateY}deg)`;
+    }
+
+    function handleStart(x, y) {
+      if (isBouncing || isAutoRotating) return;
+      isDragging = true;
+      startX = x;
+      startY = y;
+      cube.style.transition = 'none';
+      scene.style.transition = 'none';
+    }
+
+    function handleMove(x, y) {
+      if (!isDragging || isBouncing || isAutoRotating) return;
+      const sensitivity = isPC ? 0.5 : 0.8;
+      rotateY += (x - startX) * sensitivity;
+      rotateX -= (y - startY) * sensitivity;
+      startX = x;
+      startY = y;
+      updateRotation();
+    }
+
+    function handleEnd() {
+      isDragging = false;
+      if (!isBouncing && !isAutoRotating) {
+        cube.style.transition = 'transform 0.1s linear';
+        scene.style.transition = 'all 0.1s linear';
+      }
+    }
+
+    document.addEventListener('touchstart', e => {
+      if (e.target.closest('.mobile-controls')) return;
+      e.preventDefault();
+      handleStart(e.touches[0].clientX, e.touches[0].clientY);
+    }, { passive: false });
+    
+    document.addEventListener('touchmove', e => {
+      if (e.target.closest('.mobile-controls')) return;
+      e.preventDefault();
+      handleMove(e.touches[0].clientX, e.touches[0].clientY);
+    }, { passive: false });
+    
+    document.addEventListener('touchend', e => {
+      if (e.target.closest('.mobile-controls')) return;
+      e.preventDefault();
+      handleEnd();
+    });
+
+    if (isPC) {
+      document.addEventListener('mousedown', e => {
+        if (e.target.closest('.controls-panel')) return;
+        handleStart(e.clientX, e.clientY);
+      });
+      
+      document.addEventListener('mousemove', e => {
+        handleMove(e.clientX, e.clientY);
+      });
+      
+      document.addEventListener('mouseup', e => {
+        handleEnd();
+      });
+
+      document.addEventListener('wheel', e => {
+        e.preventDefault();
+        const delta = e.deltaY > 0 ? -0.05 : 0.05;
+        const currentScale = parseFloat(cube.style.transform.match(/scale\(([^)]+)\)/)?.[1]) || (isPC ? 0.8 : 0.65);
+        const newScale = Math.min(Math.max(currentScale + delta, 0.4), 1.2);
+        cube.style.transition = 'transform 0.2s ease-out';
+        cube.style.transform = `scale(${newScale}) rotateX(${rotateX}deg) rotateY(${rotateY}deg)`;
+      }, { passive: false });
+    }
+
+    function crearSimbolo() {
+      const el = document.createElement('div');
+      el.className = 'rain-symbol';
+      el.innerText = symbols[Math.floor(Math.random() * symbols.length)];
+      el.style.left = Math.random() * 100 + 'vw';
+      el.style.animationDuration = (3 + Math.random() * 4) + 's';
+      document.body.appendChild(el);
+      setTimeout(() => {
+        if (el.parentNode) el.remove();
+      }, 7000);
+    }
+
+    function iniciarLluvia() {
+      clearInterval(lluviaInterval);
+      lluviaInterval = setInterval(crearSimbolo, isPC ? 300 : 400);
+    }
+
+    function detenerLluvia() {
+      clearInterval(lluviaInterval);
+      lluviaInterval = null;
+    }
+
+    // === Partículas brillantes ===
+    const canvas = document.getElementById('particlesCanvas');
+    const ctx = canvas.getContext('2d');
+    let particles = [];
+    let particleAnimationId = null;
+    let isParticlesActive = false;
+
+    function resizeCanvas() {
+      canvas.width = window.innerWidth;
+      canvas.height = 150;
+    }
+
+    window.addEventListener('resize', resizeCanvas);
+    resizeCanvas();
+
+    class Particle {
+      constructor(x, y) {
+        this.x = x;
+        this.y = y;
+        this.size = Math.random() * 3 + 1;
+        this.speedX = (Math.random() - 0.5) * 2;
+        this.speedY = (Math.random() - 0.5) * 2 - 1;
+        this.color = `rgba(255, ${105 + Math.random() * 100}, ${180 + Math.random() * 75}, ${0.6 + Math.random() * 0.4})`;
+        this.life = 60 + Math.random() * 40;
+      }
+
+      update() {
+        this.x += this.speedX;
+        this.y += this.speedY;
+        this.life--;
+        this.size *= 0.98;
+      }
+
+      draw() {
+        ctx.fillStyle = this.color;
+        ctx.beginPath();
+        ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    function emitParticles() {
+      if (!isParticlesActive) return;
+      const rect = audio.getBoundingClientRect();
+      const centerX = rect.left + rect.width / 2;
+      const centerY = window.innerHeight - rect.height / 2;
+
+      for (let i = 0; i < 3; i++) {
+        particles.push(new Particle(centerX, centerY));
+      }
+    }
+
+    function animateParticles() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      for (let i = particles.length - 1; i >= 0; i--) {
+        particles[i].update();
+        particles[i].draw();
+        if (particles[i].life <= 0 || particles[i].size <= 0.1) {
+          particles.splice(i, 1);
+        }
+      }
+      emitParticles();
+      particleAnimationId = requestAnimationFrame(animateParticles);
+    }
+
+    function startParticles() {
+      if (isParticlesActive) return;
+      isParticlesActive = true;
+      if (!particleAnimationId) animateParticles();
+    }
+
+    function stopParticles() {
+      isParticlesActive = false;
+      particles = [];
+      if (particleAnimationId) {
+        cancelAnimationFrame(particleAnimationId);
+        particleAnimationId = null;
+      }
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+    }
+
+    // === Fin partículas ===
+
+    function bounceCube() {
+      if (isBouncing) {
+        resetPosition();
+        return;
+      }
+      if (isAutoRotating) toggleAutoRotate();
+      isBouncing = true;
+      cube.style.transition = 'none';
+      scene.style.transition = 'none';
+
+      const gravity = 0.2;
+      const damping = 0.7;
+      const bounceRandomness = 0.3;
+      
+      let posX = window.innerWidth / 2;
+      let posY = window.innerHeight / 2;
+      let velX = (Math.random() - 0.5) * 15;
+      let velY = -12 - Math.random() * 5;
+      let scale = isPC ? 0.8 : 0.65;
+      
+      const sceneRect = scene.getBoundingClientRect();
+      const cubeSize = sceneRect.width;
+      
+      if (bounceAnimationId) cancelAnimationFrame(bounceAnimationId);
+      
+      function animate() {
+        velY += gravity;
+        posX += velX;
+        posY += velY;
+
+        const leftBound = cubeSize / 2;
+        const rightBound = window.innerWidth - cubeSize / 2;
+        const topBound = cubeSize / 2;
+        const bottomBound = window.innerHeight - cubeSize / 2;
+
+        if (posX < leftBound) {
+          posX = leftBound;
+          velX = -velX * damping * (0.9 + Math.random() * bounceRandomness);
+          velY *= 0.95;
+        } else if (posX > rightBound) {
+          posX = rightBound;
+          velX = -velX * damping * (0.9 + Math.random() * bounceRandomness);
+          velY *= 0.95;
+        }
+        
+        if (posY < topBound) {
+          posY = topBound;
+          velY = -velY * damping;
+        } else if (posY > bottomBound) {
+          posY = bottomBound;
+          velY = -velY * damping * (0.8 + Math.random() * bounceRandomness);
+          velX *= 0.9;
+          scale = (isPC ? 0.7 : 0.55) + Math.random() * 0.1;
+        } else {
+          scale = Math.min(isPC ? 0.8 : 0.65, scale + 0.01);
+        }
+        
+        rotateY += velX * 0.5;
+        rotateX += velY * 0.3;
+        
+        scene.style.left = `${posX - cubeSize / 2}px`;
+        scene.style.top = `${posY - cubeSize / 2}px`;
+        scene.style.transform = 'none';
+        cube.style.transform = `scale(${scale}) rotateX(${rotateX}deg) rotateY(${rotateY}deg)`;
+        
+        bounceAnimationId = requestAnimationFrame(animate);
+      }
+      
+      bounceAnimationId = requestAnimationFrame(animate);
+    }
+
+    function resetPosition() {
+      if (bounceAnimationId) {
+        cancelAnimationFrame(bounceAnimationId);
+        bounceAnimationId = null;
+      }
+      isBouncing = false;
+      scene.style.transition = 'all 0.5s ease-out';
+      scene.style.left = '50%';
+      scene.style.top = '50%';
+      scene.style.transform = 'translate(-50%, -50%)';
+      cube.style.transition = 'transform 0.5s ease-out';
+      rotateX = -15;
+      rotateY = 15;
+      updateRotation();
+    }
+
+    function toggleAutoRotate() {
+      if (isBouncing) return;
+      isAutoRotating = !isAutoRotating;
+      if (isAutoRotating) {
+        if (isPC) rotateBtn.textContent = 'Detener Rotación';
+        else mobileRotateBtn.textContent = 'Detener Rotación';
+        cube.style.transition = 'transform 0.1s linear';
+        function autoRotate() {
+          if (!isAutoRotating) return;
+          rotateY += 0.5;
+          updateRotation();
+          autoRotateId = requestAnimationFrame(autoRotate);
+        }
+        autoRotateId = requestAnimationFrame(autoRotate);
+      } else {
+        if (isPC) rotateBtn.textContent = 'Rotación Automática';
+        else mobileRotateBtn.textContent = 'Rotar';
+        if (autoRotateId) cancelAnimationFrame(autoRotateId);
+        autoRotateId = null;
+      }
+    }
+
+    function handleDoubleTap() {
+      const now = Date.now();
+      const doubleTapDelay = isPC ? 500 : 300;
+      if (now - lastTapTime < doubleTapDelay) {
+        if (isBouncing) resetPosition();
+        else bounceCube();
+      }
+      lastTapTime = now;
+    }
+
+    cube.addEventListener('click', handleDoubleTap);
+    cube.addEventListener('touchend', e => {
+      e.preventDefault();
+      handleDoubleTap();
+    });
+
+    if (isPC) {
+      bounceBtn.addEventListener('click', bounceCube);
+      resetBtn.addEventListener('click', resetPosition);
+      rotateBtn.addEventListener('click', toggleAutoRotate);
+    }
+
+    mobileBounceBtn.addEventListener('click', bounceCube);
+    mobileResetBtn.addEventListener('click', resetPosition);
+    mobileRotateBtn.addEventListener('click', toggleAutoRotate);
+
+    // Control de partículas con audio
+    audio.addEventListener('play', () => {
+      iniciarLluvia();
+      startParticles();
+    });
+    audio.addEventListener('pause', () => {
+      detenerLluvia();
+      stopParticles();
+    });
+    audio.addEventListener('ended', () => {
+      iniciarLluvia();
+      startParticles();
+    });
+
+    document.addEventListener('click', function initAudio() {
+      audio.play().catch(e => console.log("Autoplay no permitido hasta interacción del usuario"));
+      document.removeEventListener('click', initAudio);
+    }, { once: true });
+
+    window.addEventListener('resize', () => {
+      if (!isBouncing) {
+        scene.style.left = '50%';
+        scene.style.top = '50%';
+        scene.style.transform = 'translate(-50%, -50%)';
+      }
+    });
+
+    updateRotation();
+  </script>
+</body>
+</html>
